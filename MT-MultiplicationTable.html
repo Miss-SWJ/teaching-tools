@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>太空乘法射箭赛 - 2x2 宇宙PK</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+
+        body {
+            font-family: 'ZCOOL KuaiLe', cursive, sans-serif;
+            background-color: #020617;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            color: white;
+        }
+
+        .stars-bg {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse at bottom, #1B2735 0%, #090A0F 100%);
+            z-index: -1;
+        }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            height: 100vh;
+            width: 100vw;
+            gap: 15px;
+            padding: 15px;
+        }
+
+        .team-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            border-radius: 24px;
+            padding: 12px;
+            position: relative;
+        }
+
+        .blue-team { border: 4px solid #3b82f6; background: rgba(59, 130, 246, 0.1); }
+        .red-team { border: 4px solid #ef4444; background: rgba(239, 68, 68, 0.1); }
+
+        .player-canvas-container {
+            position: relative;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        .player-info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hearts { color: #ff4d4d; font-size: 1.2rem; }
+        .score { color: #facc15; font-weight: bold; }
+
+        .question-box {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.8rem;
+            background: rgba(15, 23, 42, 0.9);
+            padding: 8px 20px;
+            border-radius: 12px;
+            border: 2px solid #6366f1;
+            z-index: 5;
+            text-align: center;
+        }
+
+        .shake { animation: shake 0.5s both; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(-50%); }
+            20%, 60% { transform: translateX(-55%); }
+            40%, 80% { transform: translateX(-45%); }
+        }
+
+        #start-screen, #end-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, #1e293b 0%, #020617 100%);
+        }
+
+        #end-screen { display: none; background: rgba(0,0,0,0.95); }
+
+        .btn {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            color: white;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 2rem;
+            box-shadow: 0 5px 15px rgba(99, 102, 241, 0.4);
+            border: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="stars-bg"></div>
+
+    <div id="start-screen">
+        <h1 class="text-6xl mb-6 font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">宇宙乘法射箭赛</h1>
+        <p class="text-xl mb-12 text-blue-200">瞄准正确答案，发射能量箭！</p>
+        <button class="btn" onclick="startGame()">准备出击</button>
+        <div class="mt-8 text-gray-500 text-lg">模式：静态射击（共10题）</div>
+    </div>
+
+    <div id="end-screen">
+        <h2 class="text-6xl mb-8 font-bold" id="winner-text"></h2>
+        <div id="final-scores" class="text-2xl mb-10 text-center"></div>
+        <button class="btn" onclick="location.reload()">再战一局</button>
+    </div>
+
+    <div class="game-container">
+        <!-- 蓝队 -->
+        <div class="team-section blue-team">
+            <div class="player-canvas-container" id="container-0">
+                <div class="player-info">
+                    <div>P1 <span class="score" id="score-0">0</span></div>
+                    <div class="hearts" id="hearts-0">❤️❤️❤️</div>
+                </div>
+                <div class="question-box" id="q-0">...</div>
+                <canvas id="canvas-0"></canvas>
+            </div>
+            <div class="player-canvas-container" id="container-1">
+                <div class="player-info">
+                    <div>P2 <span class="score" id="score-1">0</span></div>
+                    <div class="hearts" id="hearts-1">❤️❤️❤️</div>
+                </div>
+                <div class="question-box" id="q-1">...</div>
+                <canvas id="canvas-1"></canvas>
+            </div>
+        </div>
+
+        <!-- 红队 -->
+        <div class="team-section red-team">
+            <div class="player-canvas-container" id="container-2">
+                <div class="player-info">
+                    <div>P3 <span class="score" id="score-2">0</span></div>
+                    <div class="hearts" id="hearts-2">❤️❤️❤️</div>
+                </div>
+                <div class="question-box" id="q-2">...</div>
+                <canvas id="canvas-2"></canvas>
+            </div>
+            <div class="player-canvas-container" id="container-3">
+                <div class="player-info">
+                    <div>P4 <span class="score" id="score-3">0</span></div>
+                    <div class="hearts" id="hearts-3">❤️❤️❤️</div>
+                </div>
+                <div class="question-box" id="q-3">...</div>
+                <canvas id="canvas-3"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const TOTAL_QUESTIONS = 10;
+        
+        class Player {
+            constructor(id) {
+                this.id = id;
+                this.canvas = document.getElementById(`canvas-${id}`);
+                this.ctx = this.canvas.getContext('2d');
+                this.container = document.getElementById(`container-${id}`);
+                this.score = 0;
+                this.lives = 3;
+                this.currentQuestionIndex = 0;
+                this.questions = [];
+                this.targets = []; // 能量球
+                this.arrows = [];  // 发射出的箭
+                this.isGameOver = false;
+
+                this.resize();
+                this.initQuestions();
+                this.spawnTargets();
+                this.initInput();
+            }
+
+            resize() {
+                this.canvas.width = this.container.clientWidth;
+                this.canvas.height = this.container.clientHeight;
+            }
+
+            initQuestions() {
+                for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+                    const a = Math.floor(Math.random() * 8) + 2;
+                    const b = Math.floor(Math.random() * 8) + 2;
+                    this.questions.push({ a, b, answer: a * b });
+                }
+                this.updateUI();
+            }
+
+            updateUI() {
+                document.getElementById(`score-${this.id}`).innerText = this.score;
+                document.getElementById(`hearts-${this.id}`).innerText = "❤️".repeat(this.lives);
+                const q = this.questions[this.currentQuestionIndex];
+                const box = document.getElementById(`q-${this.id}`);
+                if (q) {
+                    box.innerText = `${q.a} × ${q.b}`;
+                } else {
+                    box.innerText = "完成!";
+                    this.isGameOver = true;
+                }
+            }
+
+            spawnTargets() {
+                if (this.isGameOver || this.lives <= 0) return;
+                const q = this.questions[this.currentQuestionIndex];
+                this.targets = [];
+
+                const values = [q.answer];
+                while(values.length < 3) {
+                    let fake = q.answer + (Math.floor(Math.random() * 10) - 5);
+                    if (fake > 0 && !values.includes(fake)) values.push(fake);
+                }
+
+                // 随机排序答案
+                values.sort(() => Math.random() - 0.5);
+
+                // 布局在屏幕上半部分
+                const spacing = this.canvas.width / 4;
+                values.forEach((val, index) => {
+                    this.targets.push({
+                        x: spacing * (index + 1),
+                        y: this.canvas.height * 0.45,
+                        value: val,
+                        isCorrect: val === q.answer,
+                        radius: 35,
+                        color: `hsl(${200 + index * 40}, 70%, 60%)`,
+                        pulse: 0
+                    });
+                });
+            }
+
+            initInput() {
+                const fire = (e) => {
+                    if (this.isGameOver || this.lives <= 0) return;
+                    const rect = this.canvas.getBoundingClientRect();
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                    const tx = clientX - rect.left;
+                    const ty = clientY - rect.top;
+
+                    // 从底座发射
+                    const startX = this.canvas.width / 2;
+                    const startY = this.canvas.height - 20;
+                    const angle = Math.atan2(ty - startY, tx - startX);
+                    
+                    this.arrows.push({
+                        x: startX,
+                        y: startY,
+                        vx: Math.cos(angle) * 12,
+                        vy: Math.sin(angle) * 12,
+                        angle: angle
+                    });
+                };
+                this.canvas.addEventListener('mousedown', fire);
+                this.canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    fire(e);
+                });
+            }
+
+            update() {
+                if (this.isGameOver) return;
+
+                // 更新能量球脉动效果
+                this.targets.forEach(t => {
+                    t.pulse += 0.05;
+                });
+
+                // 更新箭矢位置
+                for (let i = this.arrows.length - 1; i >= 0; i--) {
+                    const arrow = this.arrows[i];
+                    arrow.x += arrow.vx;
+                    arrow.y += arrow.vy;
+
+                    // 碰撞检测
+                    this.targets.forEach(target => {
+                        const dist = Math.hypot(target.x - arrow.x, target.y - arrow.y);
+                        if (dist < target.radius) {
+                            this.handleHit(target);
+                            this.arrows.splice(i, 1);
+                        }
+                    });
+
+                    // 越界删除
+                    if (arrow.y < 0 || arrow.x < 0 || arrow.x > this.canvas.width) {
+                        this.arrows.splice(i, 1);
+                    }
+                }
+            }
+
+            handleHit(target) {
+                if (target.isCorrect) {
+                    this.score += 10;
+                    this.currentQuestionIndex++;
+                    this.updateUI();
+                    this.targets = [];
+                    setTimeout(() => this.spawnTargets(), 500);
+                } else {
+                    this.lives--;
+                    this.container.classList.add('shake');
+                    setTimeout(() => this.container.classList.remove('shake'), 500);
+                    this.updateUI();
+                    if (this.lives <= 0) this.isGameOver = true;
+                }
+            }
+
+            draw() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                // 绘制能量球
+                this.targets.forEach(t => {
+                    const pulseRadius = t.radius + Math.sin(t.pulse) * 5;
+                    this.ctx.save();
+                    
+                    // 外发光
+                    this.ctx.shadowBlur = 15;
+                    this.ctx.shadowColor = t.color;
+                    
+                    this.ctx.beginPath();
+                    this.ctx.arc(t.x, t.y, pulseRadius, 0, Math.PI * 2);
+                    this.ctx.fillStyle = t.color;
+                    this.ctx.globalAlpha = 0.8;
+                    this.ctx.fill();
+                    
+                    // 数字
+                    this.ctx.globalAlpha = 1.0;
+                    this.ctx.shadowBlur = 0;
+                    this.ctx.fillStyle = "white";
+                    this.ctx.font = "bold 24px Arial";
+                    this.ctx.textAlign = "center";
+                    this.ctx.textBaseline = "middle";
+                    this.ctx.fillText(t.value, t.x, t.y);
+                    this.ctx.restore();
+                });
+
+                // 绘制箭矢
+                this.arrows.forEach(a => {
+                    this.ctx.save();
+                    this.ctx.translate(a.x, a.y);
+                    this.ctx.rotate(a.angle);
+                    this.ctx.strokeStyle = "#facc15";
+                    this.ctx.lineWidth = 3;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(-15, 0);
+                    this.ctx.lineTo(15, 0);
+                    this.ctx.lineTo(10, -5);
+                    this.ctx.moveTo(15, 0);
+                    this.ctx.lineTo(10, 5);
+                    this.ctx.stroke();
+                    this.ctx.restore();
+                });
+
+                // 绘制底座
+                const baseColor = this.id < 2 ? "#3b82f6" : "#ef4444";
+                this.ctx.fillStyle = baseColor;
+                this.ctx.beginPath();
+                this.ctx.arc(this.canvas.width/2, this.canvas.height + 20, 50, Math.PI, 0);
+                this.ctx.fill();
+            }
+        }
+
+        let players = [];
+        let gameActive = false;
+
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            players = [new Player(0), new Player(1), new Player(2), new Player(3)];
+            gameActive = true;
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameLoop() {
+            if (!gameActive) return;
+            let activeCount = 0;
+            players.forEach(p => {
+                p.update();
+                p.draw();
+                if (!p.isGameOver) activeCount++;
+            });
+            if (activeCount === 0) {
+                endGame();
+                return;
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        function endGame() {
+            gameActive = false;
+            const scoreBlue = players[0].score + players[1].score;
+            const scoreRed = players[2].score + players[3].score;
+            const winnerText = document.getElementById('winner-text');
+            
+            if (scoreBlue > scoreRed) {
+                winnerText.innerText = "💙 蓝队守护成功！";
+                winnerText.style.color = "#60a5fa";
+            } else if (scoreRed > scoreBlue) {
+                winnerText.innerText = "❤️ 红队守护成功！";
+                winnerText.style.color = "#f87171";
+            } else {
+                winnerText.innerText = "🤝 宇宙和平";
+            }
+
+            document.getElementById('final-scores').innerHTML = `
+                蓝队能量: ${scoreBlue} | 红队能量: ${scoreRed}
+            `;
+            document.getElementById('end-screen').style.display = 'flex';
+        }
+
+        window.addEventListener('resize', () => {
+            players.forEach(p => p.resize());
+        });
+    </script>
+</body>
+</html>
